@@ -1,0 +1,103 @@
+---
+title: "Unemployment and Economic Recessions"
+author: "Madisyn Breon"
+date: today
+format:
+  html:
+    toc: true
+    embed-resources: true
+  docx:
+    toc: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# Introduction
+
+The unemployment rate is a significant indicator of the economy's health during certain periods. During periods of economic recession, businesses are likely to experience financial difficulties, workforce reduction, or hiring freezes, all of which can lead to higher unemployment rates. By understanding the relationship between unemployment and economic recessions, we can help explain how economic changes affect the labor market. In this project, I investigated how U.S. unemployment rates differ between periods that signify a recession and ones that do not. I expect unemployment rates to be higher during recessions, as economic downturns often lead to job losses and fewer employment opportunities. To investigate this relationship, monthly U.S. unemployment rate data will be combined with a recession indicator. Summary statistics, visualizations, and a two-sample t-test will be used to compare unemployment rates between the two economic conditions.
+
+# Data
+
+This project uses two monthly data sets downloaded from the Federal Reserve Economic Data (FRED), maintained by the Federal Reserve Bank of St. Louis. The first data set, UNRATE, contains the U.S. unemployment rate and was originally collected by the U.S. Bureau of Labor Statistics through the Current Population Survey. The unemployment rate represents the percentage of the labor force that is unemployed. The second data set, USREC, contains recession indicators based on the business cycle dates identified by the National Bureau of Economic Research (NBER). A value of 1 indicates a recession month, while a value of 0 indicates a month without a recession.
+
+Each row represents one month of U.S. economic activity. The two data sets were combined using their shared observation dates, allowing unemployment rates to be compared between recession and non-recession periods. The unemployment rate is measured as a percentage, while the recession indicator is a binary variable. The unemployment rate is seasonally adjusted, and the recession indicator is not.
+
+The original unemployment data set contained 947 observations; however, after combining the data sets, one observation was missing an unemployment rate. This observation was removed, leaving 946 monthly observations for the analysis. Because the data represent the entire United States, it does not provide information about differences in unemployment between individual states or regions. Additionally, the data describe an association between unemployment and recessions rather than proving that recessions directly cause changes in unemployment.
+
+'''{r}
+
+#\| label: tbl-variables
+
+#\| tbl-cap: "Variables used in the analysis"
+
+variable_table \<- tibble (
+
+variable = c(
+
+"observation_date",
+
+"UNRATE",
+
+"USREC",
+
+"recession_status"
+
+),
+
+Type = c(
+
+"Date",
+
+"Numeric",
+
+"Integer",
+
+"Categorical"
+
+),
+
+Units = c(
+
+"Month/Year",
+
+"Percent",
+
+"0 or 1"
+
+"Recession category"
+
+),
+
+Description = c(
+
+"Date of each monthly observation",
+
+"Monthly U.S. unemployment rate",
+
+"Indicated whether a recession occurred",
+
+"Labels observations as recession or no recession"
+
+)
+
+)
+
+knitr::kable(variable_table)
+
+'''
+
+The combined dataset contains monthly observations of unemployment rates and recession indicators. The following output provides a glimpse of the variables used in the analysis.
+
+'''{r}
+
+#\| label: data-glimpse
+
+glimpse(cleaned_data)
+
+'''
+
+# Wrangling
+
+\
