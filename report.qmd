@@ -26,78 +26,210 @@ Each row represents one month of U.S. economic activity. The two data sets were 
 
 The original unemployment data set contained 947 observations; however, after combining the data sets, one observation was missing an unemployment rate. This observation was removed, leaving 946 monthly observations for the analysis. Because the data represent the entire United States, it does not provide information about differences in unemployment between individual states or regions. Additionally, the data describe an association between unemployment and recessions rather than proving that recessions directly cause changes in unemployment.
 
-'''{r}
+```{r}
+#| label: setup
+library(tidyverse)
+```
 
-#\| label: tbl-variables
+```{r}
 
-#\| tbl-cap: "Variables used in the analysis"
+#| label: tbl-variables
+#| tbl-cap: "Variables used in the analysis"
 
-variable_table \<- tibble (
-
-variable = c(
-
-"observation_date",
-
-"UNRATE",
-
-"USREC",
-
-"recession_status"
-
-),
-
-Type = c(
-
-"Date",
-
-"Numeric",
-
-"Integer",
-
-"Categorical"
-
-),
-
-Units = c(
-
-"Month/Year",
-
-"Percent",
-
-"0 or 1"
-
-"Recession category"
-
-),
-
-Description = c(
-
-"Date of each monthly observation",
-
-"Monthly U.S. unemployment rate",
-
-"Indicated whether a recession occurred",
-
-"Labels observations as recession or no recession"
-
-)
-
-)
+variable_table <- tibble (
+  Variable = c( "observation_date", "UNRATE", "USREC", "recession_status"),
+  Type = c("Date","Numeric","Integer","Categorical"),
+  Units = c("Month/Year","Percent","0 or 1","Recession category"),
+  Description = c("Date of each monthly observation", "Monthly U.S. unemployment rate", "Indicated whether a recession occurred", "Labels observations as recession or no recession"
+                  )
+  )
 
 knitr::kable(variable_table)
 
-'''
+```
 
-The combined dataset contains monthly observations of unemployment rates and recession indicators. The following output provides a glimpse of the variables used in the analysis.
-
-'''{r}
-
-#\| label: data-glimpse
-
-glimpse(cleaned_data)
-
-'''
+The combined data set contains monthly observations of unemployment rates and recession indicators. The following output provides a glimpse of the variables used in the analysis.
 
 # Wrangling
 
-\
+```{r}
+
+#Load the original datasets
+usrec_raw <- read_csv("data/raw/USREC.csv")
+unrate_raw <- read_csv("data/raw/UNRATE.csv")
+
+#Check the number of rows
+nrow(usrec_raw)
+nrow(unrate_raw)
+
+# Join the datasets by date
+combined_data <- unrate_raw |>
+  left_join(usrec_raw, by = "observation_date")
+
+#Check the joined dataset
+nrow(combined_data)
+glimpse(combined_data)
+
+#Check for missing values
+colSums(is.na(combined_data))
+
+#Remove the one observation with a missing unemployment rate
+cleaned_data <- combined_data |>
+  filter(!is.na(UNRATE))
+
+nrow(cleaned_data)
+
+#Create recession categories
+cleaned_data <- cleaned_data |>
+  mutate(
+    recession_status = if_else(
+      USREC == 1,
+      "Recession",
+      "No Recession"
+    )
+  )
+
+#Count observations in each category
+count(cleaned_data, recession_status)
+
+#View the cleaned dataset
+glimpse(cleaned_data)
+```
+
+# Exploring
+
+```{r}
+# Summary statistics by recession status
+summary_stats <- cleaned_data |>
+  group_by(recession_status) |>
+  summarise(
+    observations = n(),
+    mean_unemployment = mean(UNRATE),
+    median_unemployment = median(UNRATE),
+    sd_unemployment = sd(UNRATE)
+  )
+
+knitr::kable(
+  summary_stats,
+  caption = "Summary statistics for unemployment rates by recession status"
+)
+```
+
+```{r}
+# Function to calculate average unemployment
+get_average <- function(data) {
+  mean(data$UNRATE)
+}
+
+# Apply the function to both groups
+recession_average <- get_average(
+  filter(cleaned_data, USREC == 1)
+)
+
+non_recession_average <- get_average(
+  filter(cleaned_data, USREC == 0)
+)
+
+recession_average
+non_recession_average
+```
+
+# Analysis
+
+```{r}
+# Conduct a Welch two-sample t-test
+unemployment_test <- t.test(
+  UNRATE ~ recession_status,
+  data = cleaned_data
+)
+
+unemployment_test
+```
+
+### Hypothesis Test
+
+The null hypothesis (H₀) states that the mean unemployment rate is equal during recession and non-recession periods. The alternative hypothesis (Hₐ) states that the mean unemployment rates differ between the two periods.
+
+A Welch two-sample t-test was conducted to compare the average unemployment rates. The test produced a p-value of 0.00003477. Since this value is less than the significance level of 0.05, the null hypothesis is rejected, and there is statistically significant evidence that average unemployment rates differ between recession and non-recession periods. The average unemployment rate was approximately 6.30% during recessions and 5.55% during non-recession periods. This represents a difference of approximately 0.75 percentage points, with unemployment being higher during recessions. The 95% confidence interval for the difference (non-recession minus recession) was approximately -1.10 to -0.40 percentage points, further supporting this conclusion.
+
+# Graphics
+
+```{r}
+#| label: fig-unemployment-histogram
+#| fig-cap: "Distribution of U.S. unemployment rates across all months"
+
+ggplot(cleaned_data, aes(x = UNRATE)) +
+  geom_histogram(
+    binwidth = 0.5,
+    fill = "#A9C9D8",
+    color = "white"
+  ) +
+  labs(
+    title = "Distribution of U.S. Unemployment Rates",
+    x = "Unemployment Rate (%)",
+    y = "Number of Months"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-unemployment-boxplot
+#| fig-cap: "Comparison of unemployment rates during recession and non-recession periods"
+
+ggplot(cleaned_data, aes(x = recession_status, y = UNRATE, fill = recession_status)) +
+  geom_boxplot() +
+  scale_fill_manual(
+    values = c(
+      "No Recession" = "#A9C9D8",
+      "Recession" = "#C5B2D3"
+    )
+  ) +
+  labs(
+    title = "Unemployment Rates by Recession Status",
+    x = "Economic Period",
+    y = "Unemployment Rate (%)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+```{r}
+#| label: fig-average-unemployment
+#| fig-cap: "Average unemployment rate during recession and non-recession periods"
+
+average_data <- cleaned_data |>
+  group_by(recession_status) |>
+  summarise(mean_unemployment = mean(UNRATE))
+
+ggplot(average_data, aes(x = recession_status, y = mean_unemployment,
+                         fill = recession_status)) +
+  geom_col(width = 0.6) +
+  geom_text(
+    aes(label = paste0(round(mean_unemployment, 2), "%")),
+    vjust = -0.5
+  ) +
+  scale_fill_manual(
+    values = c(
+      "No Recession" = "#A9C9D8",
+      "Recession" = "#C5B2D3"
+    )
+  ) +
+  labs(
+    title = "Average Unemployment Is Higher During Recessions",
+    x = "Economic Period",
+    y = "Average Unemployment Rate (%)"
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0,0.12))) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+# Conclusion
+
+This project examined how U.S. unemployment rates differ between periods that signify a recession and ones that do not. The results showed that unemployment rates were higher during recessions, with an average unemployment rate of 6.30% compared to 5.55% during non-recession periods. This difference of approximately 0.75 percentage points was statistically significant based on the Welch two-sample t-test (p = 0.00003477). These findings support the expectation that unemployment tends to be higher during economic recessions. However, there are limitations to this analysis. First, monthly unemployment observations may be related to one another over time, which could affect the independence assumption of the statistical test. Second, the analysis only compares recession status and does not account for other economic factors that may influence unemployment, such as inflation, interest rates, or changes in labor demand. Additionally, the results show an association rather than proving that recessions directly cause higher unemployment. Future research could examine how unemployment changes before, during, and after recessions or include additional economic variables to improve understanding of the relationship between economic conditions and unemployment.
+
+# References
+
+Federal Reserve Bank of St. Louis. (n.d.). *Unemployment rate (UNRATE).* FRED. <https://fred.stlouisfed.org/series/unrate>
+
+Federal Reserve Bank of St. Louis. (n.d.). *US recession indicators (USREC).* FRED. <https://fred.stlouisfed.org/series/usrec>
